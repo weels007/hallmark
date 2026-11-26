@@ -1,7 +1,7 @@
 # Adversarial tests for FutureOfWorkBounty (studionet)
 # Wallet: cpe-deploy (poster). Contract set via $C or first arg.
 # Usage: ./test-adversarial.ps1 [contractAddress]
-param([string]$C = "0x4dc39846CD32aB0033120eFa8Ebd19a0902396f6")
+param([string]$C = "0x49cbA7E731Af8e0d5cF5d3E25CdB57c25b45C122")
 
 # Pin identity: all sections run as cpe-deploy (owner/poster).
 # Never rely on ambient account (CLI state is shared with other agents).

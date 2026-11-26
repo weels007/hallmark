@@ -1,7 +1,7 @@
 import { createClient } from "genlayer-js";
 import { studionet } from "genlayer-js/chains";
 
-const CONTRACT = "0x4dc39846CD32aB0033120eFa8Ebd19a0902396f6";
+const CONTRACT = "0x49cbA7E731Af8e0d5cF5d3E25CdB57c25b45C122";
 const $ = (s) => document.querySelector(s);
 const ledger = $("#ledger"), card = $("#passportCard"), hint = $("#txHint"), resultBox = $("#txResult");
 

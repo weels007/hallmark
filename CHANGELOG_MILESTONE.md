@@ -12,7 +12,7 @@ Dokumen ini merangkum perbedaan nyata antara versi awal Hallmark yang sudah dite
 | Verifikasi PR | Cek merged/SHA/severity | + cek **PR postdates bounty** (`merged_at > created_at`) dan validator sepakat atas `merged`, `sha`, `merged_at`, `severity` | Menutup serangan pakai PR lama yang merged sebelum bounty ada |
 | Sengketa/veto | Challenge membuka ulang bounty | Challenge menaikkan `veto_count`; **cancel/refund diblokir pasca-veto** (owner recovery tetap ada), bounty wajib di-adjudikasi ulang | Veto tidak bisa dipakai sebagai jalur reclaim diam-diam |
 | Expiry safety | Deadline/refund dasar | `open_claims` + TTL klaim segar; expiry tidak menyalip evaluasi fresh, klaim basi tidak mengunci escrow selamanya | Keadilan untuk hunter + liveness escrow |
-| Kontrak live | Arsip awal `0x78b6…`, `0x3cA0…`, dll. | Aktif: `0x4dc39846CD32aB0033120eFa8Ebd19a0902396f6` (studionet) | Build settlement steward live dan terverifikasi |
+| Kontrak live | Arsip awal `0x78b6…`, `0x3cA0…`, dll. | Aktif: `0x49cbA7E731Af8e0d5cF5d3E25CdB57c25b45C122` (Consensus v0.6); proven `0x4dc3…396f6` | Deploy milestone terbaru + lineage steward terverifikasi |
 | Pengujian | Adversarial/E2E awal | `frontend/test-settlement.mjs` 9/9 + adversarial 12 PASS/1 SKIP + E2E paid + passport | Cakupan bukti settlement/guard lebih kuat |
 | Frontend | Ledger, form, passport, my-submissions | + **Platform Stats dashboard**, + **Leaderboard hunter**, + **Filter/search ledger**, hasil tx lebih kaya | Progress terlihat jelas di UI, bukan hanya kontrak |
 | Dokumentasi | README/DEPLOYMENTS dasar | README diperbarui, DEPLOYMENTS detail, file changelog milestone ini | Perubahan mudah diaudit reviewer/steward |
@@ -39,7 +39,7 @@ Dokumen ini merangkum perbedaan nyata antara versi awal Hallmark yang sudah dite
 
 ### Bukti file/commit
 - `9942518 Steward settlement build: contract+tests+docs` — perubahan inti kontrak + tests + docs.
-- Kontrak aktif: `0x4dc39846CD32aB0033120eFa8Ebd19a0902396f6`.
+- Kontrak aktif: `0x49cbA7E731Af8e0d5cF5d3E25CdB57c25b45C122` (Consensus v0.6 fee-aware). Proven sebelumnya: `0x4dc39846CD32aB0033120eFa8Ebd19a0902396f6`.
 
 ## 2) Perbedaan Frontend (Visible UI/UX)
 
@@ -95,7 +95,7 @@ npm install
 npm run build
 
 # Settlement suite (butuh kontrak studionet aktif)
-node test-settlement.mjs 0x4dc39846CD32aB0033120eFa8Ebd19a0902396f6
+node test-settlement.mjs 0x49cbA7E731Af8e0d5cF5d3E25CdB57c25b45C122
 ```
 
 Verifikasi manual UI:
@@ -106,6 +106,6 @@ Verifikasi manual UI:
 
 ## 7) Batasan Jujur
 
-- Kontrak live saat ini adalah `0x4dc3…396f6`; penambahan fungsi kontrak baru di source memerlukan deploy baru untuk aktif on-chain.
+- Kontrak aktif saat ini adalah `0x49cb…C122` (Consensus v0.6 fee-aware); `0x4dc3…396f6` tetap proven sebagai arsip settlement.
 - Fitur stats/leaderboard di frontend milestone ini dirancang agar tetap berguna dengan read yang tersedia dari kontrak live.
 - Bukti veto-block end-to-end bergantung pada fixture PR yang merged setelah `created_at` bounty standby; runner sudah disiapkan di repo.
