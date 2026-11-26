@@ -9,7 +9,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "genlayer-js": "^1.1.8"
+    "genlayer-js": "^2.1.0"
   },
   "devDependencies": {
     "vite": "^5.4.0"

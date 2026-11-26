@@ -18,8 +18,19 @@ let pass = 0, fail = 0;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nowS = () => Math.floor(Date.now() / 1000);
 
+let genericFees = null;
+async function getGenericFees() {
+  if (!genericFees) genericFees = await c.estimateTransactionFees({});
+  return genericFees;
+}
 async function write(fn, args, account, value = 0n) {
-  const h = await c.writeContract({ address: C, functionName: fn, args, value, account });
+  let fees;
+  try {
+    fees = await c.estimateTransactionFeesForWrite({ address: C, functionName: fn, args, value, account });
+  } catch {
+    fees = await getGenericFees();
+  }
+  const h = await c.writeContract({ address: C, functionName: fn, args, value, account, fees });
   await c.waitForTransactionReceipt({ hash: h, status: "ACCEPTED" });
   return h;
 }

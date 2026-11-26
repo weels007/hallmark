@@ -28,7 +28,8 @@
 
 | | |
 |---|---|
-| 💰 Live contract (studionet) | `0x4dc39846CD32aB0033120eFa8Ebd19a0902396f6` |
+| 💰 Live contract (proven, studionet) | `0x4dc39846CD32aB0033120eFa8Ebd19a0902396f6` |
+| 🆕 Latest milestone deploy | `0x49cbA7E731Af8e0d5cF5d3E25CdB57c25b45C122` (Consensus v0.6 fees) |
 | 📜 Source | [`contracts/future_work_bounty.py`](./contracts/future_work_bounty.py) |
 | 🖥️ Frontend | [`frontend/`](./frontend) — landing · protocol · bounty workbench + **stats dashboard + leaderboard + ledger filter** (Vite + `genlayer-js`) |
 | 🧪 Settlement | [`frontend/test-settlement.mjs`](./frontend/test-settlement.mjs) — **9/9 PASS** (payable, tier, duplicate, deadline, PR-postdates, unmerged) |
@@ -80,7 +81,8 @@ Studionet, 20 Sep 2026, wallet `cpe-deploy`/`cpe-v2`:
 
 | Alamat | Status |
 |--------|--------|
-| `0x4dc3…396f6` | ✅ aktif — steward settlement build (payable, ordered tiers, no-duplikat, PR-postdates, veto-blocks-reclaim) |
+| `0x49cb…C122` | ✅ deploy milestone terbaru — Consensus v0.6 fee-aware deploy; settlement 8/9 PASS (1 transient GitHub rate-limit) |
+| `0x4dc3…396f6` | ✅ aktif/proven — steward settlement build (payable, ordered tiers, no-duplikat, PR-postdates, veto-blocks-reclaim) |
 | `0x3cA0…A4cA` | arsip — view-guard, 13/13 + E2E medium/50 |
 | `0x78b6…5c3Cd` | arsip — happy-path + sengketa 14 Sep 2026 |
 | `0xda8F…4C5A5D` dkk | arsip eksperimen awal |
