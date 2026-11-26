@@ -41,10 +41,37 @@
     <p class="lede">Everything below reads and writes the live contract on studionet. Connect a wallet to post or resolve.</p>
   </section>
 
+  <section class="stats-band" id="stats">
+    <div class="section-head">
+      <div><p class="eyebrow">Live signal</p><h2>Platform stats</h2></div>
+      <button class="btn ghost" id="refreshStatsBtn">Refresh stats</button>
+    </div>
+    <div class="stats-grid" id="statsGrid">
+      <div class="stat-card"><dt>Total bounties</dt><dd id="statTotal">—</dd></div>
+      <div class="stat-card"><dt>Open / Pending</dt><dd id="statOpen">—</dd></div>
+      <div class="stat-card"><dt>Paid</dt><dd id="statPaid">—</dd></div>
+      <div class="stat-card"><dt>Active escrow</dt><dd id="statEscrow">—</dd></div>
+      <div class="stat-card"><dt>Claimed hunters</dt><dd id="statHunters">—</dd></div>
+      <div class="stat-card"><dt>Total paid out</dt><dd id="statPaidOut">—</dd></div>
+    </div>
+    <p class="hint stats-note">Stats dihitung dari read kontrak live (<code>list_bounties</code> + <code>get_bounty</code>). Bukan cache lokal.</p>
+  </section>
+
   <section class="board" id="board">
     <div class="section-head">
       <div><p class="eyebrow">The ledger</p><h2>Open bounties</h2></div>
-      <button class="btn ghost" id="refreshBtn">Refresh ledger</button>
+      <div class="ledger-controls">
+        <input id="ledgerSearch" class="ledger-search" type="search" placeholder="Search id / title / repo / severity…" aria-label="Search bounties" />
+        <select id="ledgerFilter" class="ledger-filter" aria-label="Filter bounty status">
+          <option value="all">All status</option>
+          <option value="open">Open</option>
+          <option value="pending">Pending</option>
+          <option value="paid">Paid</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="refunded">Refunded</option>
+        </select>
+        <button class="btn ghost" id="refreshBtn">Refresh ledger</button>
+      </div>
     </div>
     <div class="ledger" id="ledger"><p class="empty">Connecting to studionet…</p></div>
   </section>
@@ -64,7 +91,7 @@
           <label>Critical <input name="crit" type="number" value="500" min="1" /></label>
         </div>
         <label>Deadline (optional) <input name="deadline" type="datetime-local" /></label>
-        <p class="hint">Fund the contract first from Studio faucet, then post — this page uses pre-funded escrow until the JS SDK exposes payable value.</p>
+        <p class="hint">Posting funds escrow directly from this transaction (<code>msg.value = critical tier</code>). Pastikan wallet punya saldo studionet untuk nilai kritis + gas.</p>
         <button class="btn solid" type="submit">Seal the bounty</button>
       </form>
     </div>
@@ -125,6 +152,14 @@
       <form id="repForm" novalidate><input name="hunter" placeholder="0x…" size="44" /><button class="btn ghost" type="submit">Inspect</button></form>
     </div>
     <div class="passport-card" id="passportCard"><p class="empty">Enter an address to read its hallmarks.</p></div>
+  </section>
+
+  <section class="board" id="leaderboard">
+    <div class="section-head">
+      <div><p class="eyebrow">On-chain performance</p><h2>Hunter leaderboard</h2></div>
+      <button class="btn ghost" id="refreshLeaderboardBtn">Refresh leaderboard</button>
+    </div>
+    <div class="ledger" id="leaderboardList"><p class="empty">Leaderboard dihitung dari bounty paid on-chain.</p></div>
   </section>
 
   <section class="board" id="claims">

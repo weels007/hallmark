@@ -44,6 +44,8 @@ function hideResult() {
 const readClient = createClient({ chain: studionet });
 let writeClient = null;
 let connectedAddr = null;
+let allBounties = [];
+let bountyDetails = new Map();
 
 $("#contractAddr").textContent = CONTRACT.slice(0, 6) + "…" + CONTRACT.slice(-4);
 
@@ -123,7 +125,7 @@ function withTimeout(promise, ms, message) {
   return Promise.race([Promise.resolve(promise).finally(() => clearTimeout(timer)), timeout]);
 }
 
-async function writeConfirmed(fn, args = [], btn) {
+async function writeConfirmed(fn, args = [], btn, value = 0n) {
   if (!writeClient || !connectedAddr) {
     const err = new Error("Connect a wallet first (MetaMask on studionet).");
     setHint(err.message, "err");
@@ -136,13 +138,14 @@ async function writeConfirmed(fn, args = [], btn) {
   if (btn) { btn.disabled = true; btn.textContent = "Working…"; }
   let hash = "";
   try {
-    setHint(`Waiting for wallet signature — confirm "${fn}" in MetaMask (check the extension popup, it may open behind this window)…`);
+    const valueLabel = value > 0n ? ` (value ${value.toString()} wei)` : "";
+    setHint(`Waiting for wallet signature — confirm "${fn}"${valueLabel} in MetaMask (check the extension popup, it may open behind this window)…`);
     scrollToHint();
     hash = await withTimeout(writeClient.writeContract({
       address: CONTRACT,
       functionName: fn,
       args,
-      value: BigInt(0),
+      value: BigInt(value),
     }), 180000, `Wallet did not respond in 180s — open the MetaMask popup and approve/reject there. If you already approved, check the ledger before retrying (the tx may have landed).`);
     setHint(`Pending ${fn} → ${hash} (waiting for ACCEPTED by consensus…)`);
     scrollToHint();
@@ -177,13 +180,126 @@ function entry(b) {
   return d;
 }
 
+function filteredBounties() {
+  const q = ($("#ledgerSearch")?.value || "").trim().toLowerCase();
+  const status = $("#ledgerFilter")?.value || "all";
+  return allBounties.filter((b) => {
+    if (status !== "all" && String(b.status).toLowerCase() !== status) return false;
+    if (!q) return true;
+    const hay = `${b.id} ${b.title} ${b.repo} ${b.status} ${b.final_severity || ""}`.toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function renderLedger() {
+  ledger.innerHTML = "";
+  const list = filteredBounties();
+  if (!allBounties.length) {
+    ledger.innerHTML = `<p class="empty">No bounties yet — seal the first one below.</p>`;
+    return;
+  }
+  if (!list.length) {
+    ledger.innerHTML = `<p class="empty">No bounties match the current filter.</p>`;
+    return;
+  }
+  for (const b of list) ledger.appendChild(entry(b));
+}
+
+function setStat(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = String(value);
+}
+
+async function loadBountyDetails(list) {
+  const details = await Promise.all(list.map(async (b) => {
+    try { return await read("get_bounty", [String(b.id)]); }
+    catch { return null; }
+  }));
+  bountyDetails = new Map();
+  details.forEach((d) => { if (d && d.id !== undefined) bountyDetails.set(String(d.id), d); });
+}
+
+async function renderStats() {
+  const list = allBounties;
+  const total = list.length;
+  const open = list.filter((b) => b.status === "open").length;
+  const pending = list.filter((b) => b.status === "pending").length;
+  const paid = list.filter((b) => b.status === "paid").length;
+  let escrow = 0n;
+  let paidOut = 0n;
+  const hunters = new Set();
+  for (const b of list) {
+    const d = bountyDetails.get(String(b.id));
+    if (!d) continue;
+    if (["open", "pending"].includes(String(d.status))) {
+      try { escrow += BigInt(d.escrowed ?? 0); } catch {}
+    }
+    if (String(d.status) === "paid") {
+      try { paidOut += BigInt(d.payout_amt ?? d.payout ?? 0); } catch {}
+      const w = String(d.winner || "");
+      if (/^0x[0-9a-fA-F]{40}$/.test(w) && !/^0x0{40}$/i.test(w)) hunters.add(w.toLowerCase());
+    }
+  }
+  setStat("statTotal", total);
+  setStat("statOpen", `${open} / ${pending}`);
+  setStat("statPaid", paid);
+  setStat("statEscrow", escrow.toString());
+  setStat("statHunters", hunters.size);
+  setStat("statPaidOut", paidOut.toString());
+}
+
+async function renderLeaderboard() {
+  const box = $("#leaderboardList");
+  if (!box) return;
+  box.innerHTML = `<p class="empty">Building leaderboard from on-chain bounty outcomes…</p>`;
+  const winners = [];
+  const seen = new Set();
+  for (const b of allBounties) {
+    const d = bountyDetails.get(String(b.id));
+    if (!d || String(d.status) !== "paid") continue;
+    const w = String(d.winner || "");
+    if (!/^0x[0-9a-fA-F]{40}$/.test(w) || /^0x0{40}$/i.test(w)) continue;
+    const key = w.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    winners.push(w);
+  }
+  if (!winners.length) {
+    box.innerHTML = `<p class="empty">No paid hunter yet — leaderboard will appear after first finalized payout.</p>`;
+    return;
+  }
+  const reps = await Promise.all(winners.map(async (addr) => {
+    try { return await read("get_reputation", [addr]); }
+    catch { return { hunter: addr, level: "unknown", completed: "0", total_earned: "0", breakdown: {} }; }
+  }));
+  reps.sort((a, b) => {
+    const ea = BigInt(a.total_earned || 0), eb = BigInt(b.total_earned || 0);
+    if (eb !== ea) return eb > ea ? 1 : -1;
+    return Number(b.completed || 0) - Number(a.completed || 0);
+  });
+  box.innerHTML = "";
+  reps.slice(0, 10).forEach((r, i) => {
+    const d = document.createElement("div");
+    d.className = "entry leader-row";
+    d.dataset.rank = String(i + 1);
+    const br = r.breakdown || {};
+    d.innerHTML = `<span class="leader-rank">${i + 1}</span>
+      <div><h3>${esc(r.hunter.slice(0, 6) + "…" + r.hunter.slice(-4))}</h3><p>${esc(r.level)} · L ${esc(br.low || 0)} / M ${esc(br.medium || 0)} / H ${esc(br.high || 0)} / C ${esc(br.critical || 0)}</p></div>
+      <div class="leader-metrics">${esc(r.total_earned)} wei</div>
+      <div class="meta">${esc(r.completed)} done</div>`;
+    box.appendChild(d);
+  });
+}
+
 async function refresh() {
   try {
     ledger.innerHTML = `<p class="empty">Reading ledger…</p>`;
     const list = await read("list_bounties");
-    ledger.innerHTML = "";
-    if (!list || !list.length) ledger.innerHTML = `<p class="empty">No bounties yet — seal the first one below.</p>`;
-    for (const b of list) ledger.appendChild(entry(b));
+    allBounties = Array.isArray(list) ? list : [];
+    renderLedger();
+    await loadBountyDetails(allBounties);
+    await renderStats();
+    await renderLeaderboard();
   } catch (e) { ledger.innerHTML = `<p class="empty">Ledger unreachable: ${esc(e.message)}</p>`; }
 }
 
@@ -227,6 +343,10 @@ async function mySubs() {
 }
 
 $("#refreshBtn").onclick = refresh;
+$("#refreshStatsBtn")?.addEventListener("click", refresh);
+$("#refreshLeaderboardBtn")?.addEventListener("click", refresh);
+$("#ledgerSearch")?.addEventListener("input", renderLedger);
+$("#ledgerFilter")?.addEventListener("change", renderLedger);
 $("#mySubsBtn").onclick = mySubs;
 $("#repForm").onsubmit = (e) => { e.preventDefault(); reputation(new FormData(e.target).get("hunter").trim()); };
 $("#connectBtn").onclick = async (e) => {
@@ -255,7 +375,7 @@ $("#postForm").onsubmit = async (e) => {
     const lo = Number(f.get("low")), me = Number(f.get("med")), hi = Number(f.get("high")), cr = Number(f.get("crit"));
     if (!(lo > 0 && me > 0 && hi > 0 && cr > 0)) throw new Error("Tiers must be positive.");
     if (!(lo <= me && me <= hi && hi <= cr)) throw new Error("Tiers must be ordered low<=med<=high<=crit.");
-    const { hash, receipt } = await writeConfirmed("post_bounty", [repo, title, f.get("description") || "", String(lo), String(me), String(hi), String(cr), String(deadline)], e.submitter);
+    const { hash, receipt } = await writeConfirmed("post_bounty", [repo, title, f.get("description") || "", String(lo), String(me), String(hi), String(cr), String(deadline)], e.submitter, BigInt(cr));
     showResult(baseResultHtml("post_bounty", hash, receipt), false);
     refresh();
   }

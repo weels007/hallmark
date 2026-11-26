@@ -18,6 +18,7 @@
   <a href="https://hallmark-ai.vercel.app/"><b>🚀 Live demo</b></a> ·
   <a href="https://explorer-studio.genlayer.com">Studio Explorer</a> ·
   <a href="./DEPLOYMENTS.md">Deployments</a> ·
+  <a href="./CHANGELOG_MILESTONE.md">Milestone changelog</a> ·
   <a href="./frontend/how.html">Protocol</a>
 </p>
 
@@ -29,9 +30,11 @@
 |---|---|
 | 💰 Live contract (studionet) | `0x4dc39846CD32aB0033120eFa8Ebd19a0902396f6` |
 | 📜 Source | [`contracts/future_work_bounty.py`](./contracts/future_work_bounty.py) |
-| 🖥️ Frontend | [`frontend/`](./frontend) — landing · protocol · bounty workbench (Vite + `genlayer-js`) |
+| 🖥️ Frontend | [`frontend/`](./frontend) — landing · protocol · bounty workbench + **stats dashboard + leaderboard + ledger filter** (Vite + `genlayer-js`) |
+| 🧪 Settlement | [`frontend/test-settlement.mjs`](./frontend/test-settlement.mjs) — **9/9 PASS** (payable, tier, duplicate, deadline, PR-postdates, unmerged) |
 | 🧪 Adversarial | [`scripts/test-adversarial.ps1`](./scripts/test-adversarial.ps1) — **13/13 PASS** (dana + fixture; default 11 PASS + 2 SKIP) |
 | ✅ E2E | post → submit PR #218 → resolve `medium`/50 → finalize `paid`, passport `contributor` |
+| 📌 Milestone diff | [`CHANGELOG_MILESTONE.md`](./CHANGELOG_MILESTONE.md) — old vs new, bukti, cara verifikasi |
 
 ## Alur
 
@@ -103,6 +106,7 @@ npm run build                               # output dist/
 ├── frontend/                         # Vite app (index/how/app + styles + genlayer-js)
 ├── scripts/test-adversarial.ps1      # adversarial suite
 ├── DEPLOYMENTS.md                    # deployment log + arsip
+├── CHANGELOG_MILESTONE.md            # old vs new milestone diff
 └── vercel.json                       # build config
 ```
 
