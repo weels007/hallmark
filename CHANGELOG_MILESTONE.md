@@ -1,92 +1,92 @@
 # Hallmark — Milestone Changelog (Old → New)
 
-Dokumen ini merangkum perbedaan nyata antara versi awal Hallmark yang sudah diterima dan build milestone saat ini. Fokusnya: apa yang berubah, kenapa berubah, dan di mana buktinya bisa dilihat.
+This document summarizes the concrete differences between the originally accepted Hallmark baseline and the current milestone build. It focuses on what changed, why it changed, and where the evidence can be verified.
 
-## Ringkasan Eksekutif
+## Executive Summary
 
-| Area | Versi Lama (baseline) | Versi Milestone (sekarang) | Dampak |
+| Area | Old (baseline) | Milestone (current) | Impact |
 |---|---|---|---|
-| Funding bounty | Pre-fund kontrak via transfer, lalu `post_bounty` | `post_bounty` **payable**: escrow dikunci di transaksi posting (`msg.value >= crit`) | Dana bounty terikat sejak posting, mengurangi mismatch saldo |
-| Validasi tier | Cek minimal kritis | Tier wajib positif + terurut `low<=med<=high<=crit` + ter-cover deposit | Mencegah konfigurasi payout tidak valid/underfunded |
-| Klaim kerja | Submit PR dasar | Tolak duplikat (bounty+PR status live), tolak klaim pasca-deadline, `pr_number` numerik positif | Mengurangi spam, replay claim, dan klaim kedaluwarsa |
-| Verifikasi PR | Cek merged/SHA/severity | + cek **PR postdates bounty** (`merged_at > created_at`) dan validator sepakat atas `merged`, `sha`, `merged_at`, `severity` | Menutup serangan pakai PR lama yang merged sebelum bounty ada |
-| Sengketa/veto | Challenge membuka ulang bounty | Challenge menaikkan `veto_count`; **cancel/refund diblokir pasca-veto** (owner recovery tetap ada), bounty wajib di-adjudikasi ulang | Veto tidak bisa dipakai sebagai jalur reclaim diam-diam |
-| Expiry safety | Deadline/refund dasar | `open_claims` + TTL klaim segar; expiry tidak menyalip evaluasi fresh, klaim basi tidak mengunci escrow selamanya | Keadilan untuk hunter + liveness escrow |
-| Kontrak live | Arsip awal `0x78b6…`, `0x3cA0…`, dll. | Aktif: `0x49cbA7E731Af8e0d5cF5d3E25CdB57c25b45C122` (Consensus v0.6); proven `0x4dc3…396f6` | Deploy milestone terbaru + lineage steward terverifikasi |
-| Pengujian | Adversarial/E2E awal | `frontend/test-settlement.mjs` 9/9 + adversarial 12 PASS/1 SKIP + E2E paid + passport | Cakupan bukti settlement/guard lebih kuat |
-| Frontend | Ledger, form, passport, my-submissions | + **Platform Stats dashboard**, + **Leaderboard hunter**, + **Filter/search ledger**, hasil tx lebih kaya | Progress terlihat jelas di UI, bukan hanya kontrak |
-| Dokumentasi | README/DEPLOYMENTS dasar | README diperbarui, DEPLOYMENTS detail, file changelog milestone ini | Perubahan mudah diaudit reviewer/steward |
+| Bounty funding | Contract pre-funding via transfer, then `post_bounty` | `post_bounty` is **payable**: escrow is locked in the posting transaction (`msg.value >= crit`) | Bounty funds are committed at posting time, reducing balance mismatches |
+| Tier validation | Basic critical-tier check | Tiers must be positive + ordered `low<=med<=high<=crit` + covered by deposit | Prevents invalid/underfunded payout configurations |
+| Work claims | Basic PR submission | Rejects duplicates (bounty+PR live status), rejects post-deadline claims, requires positive numeric `pr_number` | Reduces spam, replay claims, and expired claims |
+| PR verification | Checked merged/SHA/severity | + requires **PR to postdate bounty** (`merged_at > created_at`) and validators agree on `merged`, `sha`, `merged_at`, `severity` | Closes attacks using old PRs merged before the bounty existed |
+| Dispute/veto | Challenge reopened bounty | Challenge increments `veto_count`; **cancel/refund blocked after veto** (owner recovery remains), bounty must be re-adjudicated | A veto cannot be used as a silent reclaim path |
+| Expiry safety | Basic deadline/refund | `open_claims` + fresh-claim TTL; expiry cannot preempt fresh evaluation, stale claims cannot lock escrow forever | Fairness for hunters + escrow liveness |
+| Live contract | Early archives `0x78b6…`, `0x3cA0…`, etc. | Active: `0x49cbA7E731Af8e0d5cF5d3E25CdB57c25b45C122` (studionet, Consensus v0.6); previous proven `0x4dc3…396f6` | Latest milestone deploy + verified steward lineage |
+| Testing | Initial adversarial/E2E | `frontend/test-settlement.mjs` 9/9 on proven build; 8/9 PASS on new deploy (1 transient GitHub rate-limit); adversarial 12 PASS/1 SKIP + E2E paid + passport | Stronger settlement/guard evidence |
+| Frontend | Ledger, forms, passport, my submissions | + **Platform Stats dashboard**, + **Hunter Leaderboard**, + **Ledger filter/search**, payable posting fix | Progress is clearly visible in UI, not only in contract |
+| Documentation | Basic README/DEPLOYMENTS | Updated README, detailed DEPLOYMENTS, this milestone changelog | Changes are easy for reviewers/stewards to audit |
 
-## 1) Perbedaan Kontrak (Contract Diff)
+## 1) Contract Differences (Contract Diff)
 
-### Baseline lama
-- `post_bounty` menerima posting tanpa ikatan deposit transaksi yang ketat seperti build sekarang (model pre-fund/guard lama).
-- Belum ada `created_at` dan `veto_count` pada bounty.
-- `submit_work` belum memblokir duplikat live dan klaim pasca-deadline secara eksplisit seperti sekarang.
-- `resolve_submission` memverifikasi merged/SHA/severity, tetapi belum mewajibkan bukti `merged_at` lebih baru dari `created_at` bounty.
-- `challenge` membuka ulang bounty, namun belum ada penghitung veto yang memblokir `cancel/refund`.
-- `refund_expired/cancel` belum memiliki kombinasi guard veto + fresh-claim TTL seperti build settlement.
+### Old baseline
+- `post_bounty` did not have the same strict transaction-deposit binding as the current build (older pre-fund/guard model).
+- Bounty did not have `created_at` and `veto_count`.
+- `submit_work` did not explicitly block live duplicates and post-deadline claims as it does now.
+- `resolve_submission` verified merged/SHA/severity, but did not require proof that `merged_at` was newer than bounty `created_at`.
+- `challenge` reopened the bounty, but there was no veto counter blocking `cancel/refund`.
+- `refund_expired/cancel` did not have the combined veto + fresh-claim TTL guard set used in the settlement build.
 
-### Milestone sekarang (`contracts/future_work_bounty.py`)
-- **Payable funding:** `post_bounty` `@gl.public.write.payable`, `msg.value >= crit_amt`, escrow = deposit transaksi.
-- **Tier validation:** semua tier > 0, terurut, dan kritis ter-cover.
-- **Bounty metadata baru:** `created_at`, `veto_count`.
-- **Submission guard:** `pr_number` positif numerik; tolak duplicate claim untuk status live (`submitted/pending/accepted`); tolak post-deadline.
-- **Resolve guard baru:** fetch PR menyertakan `merged_at`; validator membandingkan `merged`, `sha`, `merged_at`, `created_at`, `severity`; PR harus postdate bounty (`_epoch_of_iso`).
-- **Veto accounting:** `challenge_submission` menaikkan `veto_count`, reset state bounty ke open/pending adjudication.
-- **Reclaim block:** `cancel_bounty` dan `refund_expired` menolak jika `veto_count > 0` (owner tetap bisa cancel sebagai recovery path yang didokumentasikan).
-- **Fresh-claim protection:** `open_claims` + `CLAIM_TTL` mencegah expiry preempting evaluasi segar.
+### Current milestone (`contracts/future_work_bounty.py`)
+- **Payable funding:** `post_bounty` is `@gl.public.write.payable`, requires `msg.value >= crit_amt`, escrow = transaction deposit.
+- **Tier validation:** all tiers > 0, ordered, and critical covered.
+- **New bounty metadata:** `created_at`, `veto_count`.
+- **Submission guards:** `pr_number` must be positive numeric; reject duplicate claims for live statuses (`submitted/pending/accepted`); reject post-deadline.
+- **New resolve guards:** PR fetch includes `merged_at`; validators compare `merged`, `sha`, `merged_at`, `created_at`, `severity`; PR must postdate bounty (`_epoch_of_iso`).
+- **Veto accounting:** `challenge_submission` increments `veto_count`, resets bounty state to open/pending adjudication.
+- **Reclaim block:** `cancel_bounty` and `refund_expired` reject if `veto_count > 0` (owner can still cancel as a documented recovery path).
+- **Fresh-claim protection:** `open_claims` + `CLAIM_TTL` prevents expiry from preempting fresh evaluations.
 
-### Bukti file/commit
-- `9942518 Steward settlement build: contract+tests+docs` — perubahan inti kontrak + tests + docs.
-- Kontrak aktif: `0x49cbA7E731Af8e0d5cF5d3E25CdB57c25b45C122` (Consensus v0.6 fee-aware). Proven sebelumnya: `0x4dc39846CD32aB0033120eFa8Ebd19a0902396f6`.
+### Evidence files/commits
+- `9942518 Steward settlement build: contract+tests+docs` — core contract + tests + docs changes.
+- Active contract: `0x49cbA7E731Af8e0d5cF5d3E25CdB57c25b45C122` (Consensus v0.6 fee-aware). Previous proven: `0x4dc39846CD32aB0033120eFa8Ebd19a0902396f6`.
 
-## 2) Perbedaan Frontend (Visible UI/UX)
+## 2) Frontend Differences (Visible UI/UX)
 
-### Baseline lama
-- Ledger bounty, form post/submit/resolve/finalize/challenge, passport lookup, my submissions.
-- Tidak ada dashboard statistik platform.
-- Tidak ada leaderboard hunter.
-- Tidak ada filter/search bounty di ledger.
+### Old baseline
+- Bounty ledger, post/submit/resolve/finalize/challenge forms, passport lookup, my submissions.
+- No platform stats dashboard.
+- No hunter leaderboard.
+- No ledger filter/search.
 
-### Milestone sekarang
-- **Platform Stats Dashboard** (`app.html` + `app.js`): menampilkan metrik on-chain yang dihitung dari data kontrak live — total bounty, open/pending/paid, total escrow aktif, total klaim terbaca, hunter unik yang terlihat.
-- **Hunter Leaderboard**: agregasi reputasi hunter dari submission/bounty yang terbaca on-chain, diurutkan berdasarkan earned/completed.
-- **Ledger filter/search**: filter status dan pencarian teks (id/title/repo/severity) pada ledger.
-- **Payable posting fix**: form `post_bounty` sekarang mengirim `msg.value = critical tier` (sesuai kontrak steward), bukan value 0; hint UI diperbarui.
-- **UX konsistensi**: status/result panel tetap read-back dari chain, deep-link explorer tetap ada.
+### Current milestone
+- **Platform Stats Dashboard** (`app.html` + `app.js`): shows live on-chain metrics computed from contract reads — total bounties, open/pending/paid, active escrow, visible claims, unique hunters seen.
+- **Hunter Leaderboard**: aggregates hunter reputation from on-chain paid bounty outcomes, sorted by earned/completed.
+- **Ledger filter/search**: status filter and text search (id/title/repo/severity) on the ledger.
+- **Payable posting fix**: `post_bounty` form now sends `msg.value = critical tier` (matching steward contract), not value 0; UI hint updated.
+- **UX consistency**: tx result panel still read-back from chain, explorer deep-links preserved.
 
-> Catatan: Stats/leaderboard dihitung dari read contract yang tersedia di kontrak live saat ini, sehingga peningkatan ini terlihat langsung tanpa menunggu redeploy.
+> Note: Stats/leaderboard are computed from reads available on the live contract, so this improvement is visible immediately without waiting for a contract redeploy.
 
-## 3) Perbedaan Testing & Verifikasi
+## 3) Testing & Verification Differences
 
-| Suite | Lama | Sekarang |
+| Suite | Old | Current |
 |---|---|---|
-| Settlement | Belum ada suite payable settlement khusus | `frontend/test-settlement.mjs` **9/9 PASS** |
-| Adversarial | 13/13 pada build sebelumnya | 12 PASS + 1 SKIP (CLI payable limit) pada build aktif, guard terdokumentasi |
-| E2E paid | Ada | Tetap hijau: post → submit → resolve → finalize paid + passport |
-| Veto proof | Belum ada runner standby | `frontend/veto-proof.mjs` + `standby-post.mjs` siap untuk fixture merge baru |
+| Settlement | No dedicated payable settlement suite | `frontend/test-settlement.mjs` **9/9 PASS** on `0x4dc3…396f6`; **8/9 PASS** on `0x49cb…C122` (1 transient GitHub 403 rate-limit on `predates-bounty`) |
+| Adversarial | 13/13 on previous builds | 12 PASS + 1 SKIP on active/proven flow (CLI payable limit documented) |
+| E2E paid | Present | Still green: post → submit → resolve → finalize paid + passport |
+| Veto proof | No standby runner | `frontend/veto-proof.mjs` + `standby-post.mjs` ready for a fresh-merged PR fixture |
 
-Bukti utama yang tercatat di repo:
-- `README.md` — status test, live contract, proven on-chain.
-- `DEPLOYMENTS.md` — tx deploy, hasil settlement, catatan fixture/veto standby.
+Primary evidence recorded in repo:
+- `README.md` — test status, live contract, proven on-chain.
+- `DEPLOYMENTS.md` — deploy txs, settlement results, fixture/veto standby notes.
 
-## 4) Perbedaan Dokumentasi / Operasional
+## 4) Documentation / Operational Differences
 
-- **README.md** diperbarui dengan build steward, settlement suite, dan batasan jujur.
-- **DEPLOYMENTS.md** mencatat lineage kontrak, hasil tes, dan prosedur veto-proof.
-- **CHANGELOG_MILESTONE.md** (file ini) ditambahkan untuk kebutuhan Milestone: perbedaan lama vs baru eksplisit dan bisa diaudit.
+- **README.md** updated with steward build, settlement suite, and honest limitations.
+- **DEPLOYMENTS.md** records contract lineage, test results, and veto-proof procedure.
+- **CHANGELOG_MILESTONE.md** (this file) added for Milestone requirements: explicit old vs new diff, auditable.
 
-## 5) Apa yang "New / Meaningfully Changed" untuk Milestone
+## 5) What Is "New / Meaningfully Changed" for the Milestone
 
-Perubahan ini bukan resubmit yang sama; ada progres nyata dan terlihat:
+This is not the same resubmitted project; there is real, visible progress:
 
 1. **New contract security/functionality**: payable funding, tier ordering, duplicate/deadline guards, PR-postdates consensus, veto_count reclaim-block.
-2. **New test coverage**: settlement suite payable khusus yang sebelumnya tidak ada.
+2. **New test coverage**: dedicated payable settlement suite that did not exist before.
 3. **New frontend capability**: stats dashboard + leaderboard + ledger filter/search.
-4. **New operational proof**: deployment log, standby veto runner, milestone changelog.
+4. **New operational proof**: deployment log, standby veto runner, milestone changelog, Consensus v0.6 fee-aware deploy/test flow.
 
-## 6) Cara Verifikasi Cepat
+## 6) Quick Verification
 
 ```bash
 # Frontend
@@ -94,18 +94,18 @@ cd frontend
 npm install
 npm run build
 
-# Settlement suite (butuh kontrak studionet aktif)
+# Settlement suite (requires active studionet contract)
 node test-settlement.mjs 0x49cbA7E731Af8e0d5cF5d3E25CdB57c25b45C122
 ```
 
-Verifikasi manual UI:
-1. Buka `frontend/app.html` (dev/build).
-2. Lihat section **Platform Stats** dan **Leaderboard** terisi dari chain.
-3. Gunakan search/filter di ledger.
-4. Jalankan flow tx; panel hasil tetap read-back on-chain.
+Manual UI verification:
+1. Open `frontend/app.html` (dev/build).
+2. Check **Platform Stats** and **Leaderboard** populated from chain.
+3. Use search/filter in the ledger.
+4. Run a tx flow; the result panel remains read-back from on-chain data.
 
-## 7) Batasan Jujur
+## 7) Honest Limitations
 
-- Kontrak aktif saat ini adalah `0x49cb…C122` (Consensus v0.6 fee-aware); `0x4dc3…396f6` tetap proven sebagai arsip settlement.
-- Fitur stats/leaderboard di frontend milestone ini dirancang agar tetap berguna dengan read yang tersedia dari kontrak live.
-- Bukti veto-block end-to-end bergantung pada fixture PR yang merged setelah `created_at` bounty standby; runner sudah disiapkan di repo.
+- The active contract is `0x49cb…C122` (Consensus v0.6 fee-aware); `0x4dc3…396f6` remains the previous proven steward build. New contract source functions require a fresh deploy to become active on-chain.
+- Stats/leaderboard in this milestone frontend are computed from reads already available on the live contract.
+- End-to-end veto-block proof depends on a PR fixture merged after the standby bounty `created_at`; the runner is prepared in the repo.
